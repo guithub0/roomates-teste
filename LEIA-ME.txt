@@ -1,0 +1,5 @@
+ROOMATES - VERSAO DE TESTE ONLINE (co-op para 2 jogadores)
+
+Coloque estes arquivos em um repositorio NOVO do GitHub (ex.: roomates-teste),
+ligue o GitHub Pages e abra o endereco nos dois celulares.
+Esta versao nao usa o Firebase nem mexe no jogo principal.
