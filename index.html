@@ -40,7 +40,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;image-rendering:pix
 .ov button{font:11px var(--px);background:var(--orange);color:#12122a;border:0;padding:14px 18px;cursor:pointer;flex:none}
 .sc{overflow-y:auto;flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
 .sc>:first-child{margin-top:auto}.sc>:last-child{margin-bottom:auto}
-@media (max-width:520px){.ov{padding:10px;gap:7px}.ov h1{font-size:10px}.ov p,.ov li{font-size:11px}.ov li b{display:block;margin-bottom:2px}}
+@media (max-width:520px){.ov{padding:10px;gap:7px;overflow-y:auto!important;overflow-x:hidden}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}.ov::-webkit-scrollbar{display:none}.ov>*{flex-shrink:0}.ov h1{font-size:10px}.ov p,.ov li{font-size:11px}.ov li b{display:block;margin-bottom:2px}}
 .ov button:focus-visible,.btn:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .keys{font:8px/1.7 var(--px)!important;color:var(--dim)}
 .pad{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -1814,7 +1814,7 @@ function startCh3(mode){
   startCut(ch);
 }
 function c3AfterCut(){
-  if(NET.on&&NET.role==='guest')return;
+  if(NET.on&&NET.role==='guest'){try{netGuestOv('<h1>CAPÍTULO 03</h1><p>Aguardando o anfitrião…</p>');}catch(e){}return;}
   c3Intro();
 }
 function c3Intro(){
@@ -1887,7 +1887,7 @@ function forestInv(){
 function forestUI(){
   if(!FOR)return;
   S.t=FOR.t;$('clock').textContent=clockStr();$('lives').textContent='';
-  for(const b of ['bIce','bWard'])$(b).parentElement.style.visibility='hidden';
+  $('bWard').parentElement.style.visibility='hidden';
   fHud();
   const bl=$('bLight');bl.classList.toggle('on',!!P.lon);bl.classList.toggle('dis',!P.lamp);
   if($('lTx').textContent!=='LANTERNA')$('lTx').textContent='LANTERNA';$('lPc').textContent='';
@@ -2047,10 +2047,10 @@ const FTIP={
  sorch:'Cego, mas ouve tudo. Agache (AGACHAR) perto dele ou esconda-se numa estrutura.',
  vikki:'Se esconde e ri. Ache os olhinhos dele ou ilumine-o com a lanterna.',
  hobbo:'Sai das árvores. Vença o minigame (AGIR) ou esconda-se.',
- pwist:'Sai dos lagos. Aponte a lanterna para ele para espantá-lo.',
+ pwist:'Quando a barra enche, sai do lago e te segue. Ilumine o lago antes, ou ele, depois.',
  droq:'Não dá para se esconder. Segure a bolsa de pizza (Benjamin) ou um esquilo.',
- mar:'Só ataca se você olhar para ele. Vire o rosto em 1 segundo!',
- timot:'Só mata no escuro. Fique perto da luz.'};
+ mar:'Só ataca se você olhar para ele — e corre quando olhado. Vire o rosto em 1 segundo!',
+ timot:'Corre atrás de você até levar a luz da lanterna.'};
 const FDEAD={
  sorch:['SORCH','Ele não vê, mas ouve. Agache perto dele ou esconda-se numa estrutura.'],
  vikki:['VIKKI','Ache os olhinhos dele antes que saia do esconderijo, ou ilumine-o com a lanterna.'],
@@ -2065,7 +2065,7 @@ function c3Roll(){
   do{m=FMONS.slice();for(let i=m.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[m[i],m[j]]=[m[j],m[i]];}m=m.slice(0,4);}while(m.slice().sort().join()===prev);
   return m;
 }
-const FTIP2={sorch:'cego, ouve barulho: agache ou esconda-se',vikki:'ache os olhinhos ou use a luz',hobbo:'minigame (AGIR) ou esconda-se',pwist:'espante com a lanterna',droq:'segure a bolsa de pizza ou um esquilo',mar:'não olhe para ele!',timot:'só mata no escuro: fique na luz'};
+const FTIP2={sorch:'cego, ouve barulho: agache ou esconda-se',vikki:'ache os olhinhos ou use a luz',hobbo:'minigame (AGIR) ou esconda-se',pwist:'ilumine o lago antes da barra encher',droq:'segure a bolsa de pizza ou um esquilo',mar:'não olhe para ele!',timot:'persegue até levar luz da lanterna'};
 function fIntroMons(){
   return '<p class="keys" style="font-size:8px;line-height:1.7;margin:4px 0"><b style="color:#ff4d6a">NESTA NOITE:</b><br>'+
     C3.mons.map(k=>'<b>'+FNAME[k]+'</b> · '+FTIP2[k]).join('<br>')+'</p>';
@@ -2186,16 +2186,22 @@ function fMon(dt){
       }
       for(const p of pls)if(!p.hid&&dist(p.x,p.y,m.x,m.y)<22)return fDie('sorch',p);
     }else if(m.k==='timot'){
+      let lit=false;for(const p of pls)if(fLitBy(p,m.x,m.y,120))lit=true;
       if(m.stun>0){m.stun-=dt;fMove(m,m.tx,m.ty,16*ms,dt);}
       else if(m.mode==='patrol'){
         const d=fMove(m,m.tx,m.ty,14*ms,dt);if(d<8||m.stuck>2){const w=fRandSpot();m.tx=w.x;m.ty=w.y;m.stuck=0;}
-        if(!grace){m.next-=dt;const nr=fNear(m.x,m.y,true);if(m.next<=0&&nr&&nr.d<420){m.mode='warn';m.t=0;sfx('warn');say('Timot notou você… Fique na luz!',3);}else if(m.next<=0)m.next=3;}
-      }else if(m.mode==='warn'){m.t+=dt;if(m.t>=1.6){m.mode='chase';m.t=0;}}
+        if(!grace){m.next-=dt;const nr=fNear(m.x,m.y,true);if(m.next<=0&&nr&&nr.d<420){m.mode='warn';m.t=0;m.fear=0;sfx('warn');say('Timot notou você… Aponte a lanterna para ela!',3.5);}else if(m.next<=0)m.next=3;}
+      }else if(m.mode==='warn'){m.t+=dt;if(m.t>=1.4){m.mode='chase';m.t=0;m.fear=0;}}
       else if(m.mode==='chase'){
-        m.t+=dt;const nr=fNear(m.x,m.y,true);
-        if(!nr||m.t>9){m.mode='patrol';m.next=rnd(18,28);}
-        else{fMove(m,nr.p.x,nr.p.y,(34+C3.night*2)*ms,dt);
-          if(nr.d<14){if(fLitPl(nr.p)){m.stun=2.5;m.mode='patrol';m.next=rnd(16,24);say('A luz repeliu a Timot!',2.5);sfx('pick');}else return fDie('timot',nr.p);}}
+        // persegue até receber luz
+        m.fear=lit?(m.fear||0)+dt:Math.max(0,(m.fear||0)-dt*.5);
+        const nr=fNear(m.x,m.y,true)||fNear(m.x,m.y,false);
+        if(m.fear>.8){m.stun=3;m.mode='patrol';m.next=rnd(16,24);const w=fRandSpot();m.tx=w.x;m.ty=w.y;say('A luz repeliu a Timot!',2.5);sfx('pick');}
+        else if(nr){
+          const hid=nr.p.hid;
+          if(!hid)fMove(m,nr.p.x,nr.p.y,(52+C3.night*3)*ms,dt);
+          if(!hid&&nr.d<14){if(fLitPl(nr.p)){m.stun=2.5;m.mode='patrol';m.next=rnd(14,22);say('A luz repeliu a Timot!',2.5);sfx('pick');}else return fDie('timot',nr.p);}
+        }
       }
     }else if(m.k==='droq'){
       if(m.eat>0){m.eat-=dt;continue;}
@@ -2220,36 +2226,45 @@ function fMon(dt){
     }else if(m.k==='mar'){
       m.t+=dt;
       if(m.t>rnd(6,10)){m.t=0;const nr=fNear(m.x,m.y,true);if(nr&&Math.random()<.6){m.tx=nr.p.x+rnd(-40,40);m.ty=nr.p.y+rnd(-40,40);}else{const w=fRandSpot();m.tx=w.x;m.ty=w.y;}}
-      if(!grace)fMove(m,m.tx,m.ty,22*ms,dt);
+      let looker=null;
       pls.forEach((p,i)=>{
         let look=false;
         if(!p.hid){const dx=m.x-p.x,dy=m.y-p.y,d=Math.hypot(dx,dy);
           if(d<(p.lamp&&p.lon?130:64)){const an=fFace(p),am=Math.atan2(dy,dx);let da=Math.abs(an-am);if(da>Math.PI)da=2*Math.PI-da;look=da<.62;}}
-        if(look){if(m.g[i]===0){say('MAR está olhando para você! VIRE O ROSTO!',2.5);sfx('warn');}m.g[i]+=dt;}else m.g[i]=Math.max(0,m.g[i]-dt*1.5);
+        if(look){if(m.g[i]===0){say('MAR está olhando para você! VIRE O ROSTO!',2.5);sfx('warn');}m.g[i]+=dt;if(!looker)looker=p;}else m.g[i]=Math.max(0,m.g[i]-dt*1.5);
       });
+      if(!grace){
+        if(looker)fMove(m,looker.x,looker.y,78*ms,dt);   // corre quando é olhado
+        else fMove(m,m.tx,m.ty,22*ms,dt);
+      }
       for(let i=0;i<pls.length;i++)if(m.g[i]>=1)return fDie('mar',pls[i]);
+      if(looker&&dist(looker.x,looker.y,m.x,m.y)<13)return fDie('mar',looker);
     }else if(m.k==='pwist'){
       if(m.st==='off'){
-        if(!grace){m.next-=dt;if(m.next<=0){
-          let bl=null,bd=300;for(const l of FW.lakes)for(const p of pls){if(p.hid)continue;const d=dist(p.x,p.y,l.x,l.y);if(d<bd){bd=d;bl=l;}}
-          if(bl){m.lake=bl;m.st='rise';m.t=0;const nr=fNear(bl.x,bl.y,true),a=nr?Math.atan2(nr.p.y-bl.y,nr.p.x-bl.x):0;m.x=bl.x+Math.cos(a)*(bl.rx+6);m.y=bl.y+Math.sin(a)*(bl.ry+6);m.fear=0;say('Bolhas no lago… Pwist vai sair!',3.5);sfx('green');}
-          else m.next=rnd(8,14);}}
-      }else if(m.st==='rise'){
-        m.t+=dt;let lit=false;for(const p of pls)if(fLitBy(p,m.x,m.y,130))lit=true;
-        m.fear=lit?m.fear+dt:Math.max(0,m.fear-dt*.5);
-        if(m.fear>.9){m.st='off';m.next=rnd(18,28);say('A luz espantou o Pwist de volta para o lago!',3);sfx('pick');}
-        else if(m.t>2.4){m.st='out';m.t=0;m.fear=0;}
-      }
-      else if(m.st==='out'){
+        if(m.bar===undefined)m.bar=0;
+        // lago mais próximo de um jogador (até 330px)
+        let bl=null,bd=330;for(const l of FW.lakes)for(const p of pls){const d=dist(p.x,p.y,l.x,l.y);if(d<bd){bd=d;bl=l;}}
+        if(bl)m.lake=bl;
+        let lit=false;
+        if(m.lake)for(const p of pls)if(!p.hid&&fLitBy(p,m.lake.x,m.lake.y,170)){lit=true;}
+        if(grace||!bl)m.bar=Math.max(0,m.bar-dt*.04);
+        else if(lit)m.bar=Math.max(0,m.bar-dt*.45);
+        else m.bar=Math.min(1,m.bar+dt/(26/ms));
+        if(m.bar>=.3&&!m.warned){m.warned=true;say('Bolhas no lago… Ilumine o lago com a lanterna para espantar o Pwist!',4);sfx('green');}
+        if(m.bar<.15)m.warned=false;
+        if(m.bar>=1){
+          const nr=fNear(m.lake.x,m.lake.y,true)||fNear(m.lake.x,m.lake.y,false),a=nr?Math.atan2(nr.p.y-m.lake.y,nr.p.x-m.lake.x):0;
+          m.x=m.lake.x+Math.cos(a)*(m.lake.rx+6);m.y=m.lake.y+Math.sin(a)*(m.lake.ry+6);m.st='out';m.t=0;m.fear=0;m.warned=false;
+          say('PWIST SAIU DO LAGO! Ele vai te seguir até levar luz!',4.5);sfx('warn');
+        }
+      }else if(m.st==='out'){
         m.t+=dt;const nr=fNear(m.x,m.y,true);
-        if(nr)fMove(m,nr.p.x,nr.p.y,29*ms,dt);
-        let lit=false;for(const p of pls)if(fLitBy(p,m.x,m.y,120))lit=true;
+        let lit=false;for(const p of pls)if(fLitBy(p,m.x,m.y,130))lit=true;
         m.fear=lit?m.fear+dt:Math.max(0,m.fear-dt*.5);
-        if(m.fear>1.1){m.st='back';say('A luz assustou o Pwist!',2.5);sfx('pick');}
-        else if(!nr||m.t>16||dist(m.x,m.y,m.lake.x,m.lake.y)>190){m.st='back';}
-        else if(nr.d<15&&m.t>1)return fDie('pwist',nr.p);
+        if(m.fear>1.0){m.st='back';say('A luz assustou o Pwist! Ele voltou para o lago.',3);sfx('pick');}
+        else if(nr){fMove(m,nr.p.x,nr.p.y,31*ms,dt);if(nr.d<15&&m.t>1)return fDie('pwist',nr.p);}
       }else if(m.st==='back'){
-        const d=fMove(m,m.lake.x,m.lake.y,52,dt,true);if(d<m.lake.rx*.5){m.st='off';m.next=rnd(22,34);}
+        const d=fMove(m,m.lake.x,m.lake.y,60,dt,true);if(d<m.lake.rx*.5){m.st='off';m.bar=0;}
       }
     }else if(m.k==='hobbo'){
       if(m.st==='off'){
@@ -2312,7 +2327,8 @@ function fRenderMons(list,t){
     else if(m.k==='hobbo'&&m.st!=='off'){draw=()=>drawRed({x:m.x,y:m.y-3},t);}
     else if(m.k==='vikki'&&m.st==='walk'){draw=()=>drawWhite({x:m.x,y:m.y-3},t);}
     else if(m.k==='pwist'){
-      if(m.st==='rise'){draw=()=>{for(let k=0;k<5;k++){const a=t*3+k*1.3,rr=3+((t*8+k*3)%8);G.globalAlpha=.7;disc(m.x+Math.cos(a)*6,m.y+Math.sin(a)*3-((t*14+k*5)%10),2,'#9ad0ff');G.globalAlpha=1;}ell(m.x,m.y,10+Math.sin(t*8)*2,4,'rgba(150,200,255,.3)');};}
+      if(m.st==='off'&&m.bar>.3&&m.lake){draw=()=>{const l=m.lake,n=Math.ceil(m.bar*7);for(let k=0;k<n;k++){const a=k*2.4+1,ox=l.x+Math.cos(a)*l.rx*.6,oy=l.y+Math.sin(a)*l.ry*.5;G.globalAlpha=.75;disc(ox,oy-((t*10+k*4)%8),1+((k+Math.floor(t*3))%2),'#bfe3ff');G.globalAlpha=1;}ell(l.x,l.y,l.rx*(.4+m.bar*.4),l.ry*(.3+m.bar*.4),'rgba(180,220,255,.18)');};by=m.lake.y;}
+      else if(false){draw=()=>{for(let k=0;k<5;k++){const a=t*3+k*1.3,rr=3+((t*8+k*3)%8);G.globalAlpha=.7;disc(m.x+Math.cos(a)*6,m.y+Math.sin(a)*3-((t*14+k*5)%10),2,'#9ad0ff');G.globalAlpha=1;}ell(m.x,m.y,10+Math.sin(t*8)*2,4,'rgba(150,200,255,.3)');};}
       else if(m.st==='out'||m.st==='back'){draw=()=>drawBlue({x:m.x,y:m.y-14},t);}
     }
     if(draw)list.push({y:by,f:draw});
@@ -2326,6 +2342,7 @@ function fHud(){
   const set=(m,b,lab,v,hot,show)=>{$(m).style.width=Math.round(v)+'%';$(b).classList.toggle('hot',hot);$(b).parentElement.style.visibility=show?'visible':'hidden';if(lab)$(b).previousElementSibling.textContent=lab;};
   set('mWater','bWater','DROQ',dq?(1-clamp(dq.pat,0,1))*100:0,dq&&dq.pat<.3,!!dq);
   set('mNoise','bNoise','RUÍDO',P.noise||0,(P.noise||0)>55,!!sk);
+  const pw=FOR.mn.find(m=>m.k==='pwist');set('mIce','bIce','PWIST',pw?(pw.st==='off'?(pw.bar||0)*100:100):0,pw&&(pw.st!=='off'||(pw.bar||0)>.6),!!pw);
 }
 
 function reset(){
@@ -3149,7 +3166,7 @@ function cone(x,y,dx,dy,len,half,a){
   lx.lineTo(x+Math.cos(ang+half)*len,y+Math.sin(ang+half)*len);
   lx.closePath();lx.fill();
 }
-function render(t){if(FOR){forestRender(t);return;}
+function render(t){if(FOR){try{forestRender(t);}catch(e){window.__ferr=e;}return;}
   G=ctx;ctx.drawImage(bgC,0,0);
   winRoom(false,t);if(CH===2)winAt(200,t);winBath(false,t);
   if(CH===1&&S.fx)drawFx(S.fx,t);
@@ -3234,7 +3251,7 @@ function render(t){if(FOR){forestRender(t);return;}
   if(S.flash>0){ctx.fillStyle='rgba(255,40,60,'+S.flash*.6+')';ctx.fillRect(0,0,W,H);}
   if(S.noise>60&&noiseOn()&&has('green')&&!calm){ctx.strokeStyle='rgba(120,255,140,'+((S.noise-60)/80)+')';ctx.lineWidth=2;ctx.strokeRect(1,1,W-2,H-2);}
 }
-function ui(){if(FOR){forestUI();return;}
+function ui(){if(FOR){try{forestUI();}catch(e){window.__ferr=e;}return;}
   $('clock').textContent=clockStr();
   $('lives').textContent='♥'.repeat(Math.max(0,S.lives))+'♡'.repeat(S.maxLives-Math.max(0,S.lives));
   const set=(m,b,v,hot,show)=>{$(m).style.width=Math.round(v)+'%';$(b).classList.toggle('hot',hot);$(b).parentElement.style.visibility=show?'visible':'hidden';};
